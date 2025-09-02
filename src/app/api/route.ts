@@ -1,4 +1,6 @@
 import { nocoDBServer } from '@/libs/nocodb'
+import { verifyMessage } from 'viem'
+import jwt from 'jsonwebtoken'
 
 const defaultPlayer = "defaultPlayer"
 
@@ -77,11 +79,11 @@ export const GET = async () => {
     gameState.dealerHand = dealerHand
     gameState.playerHand = playerHand
     gameState.deck = playerAfterDeck
-
+    console.log('请求数据库中数据')
     const response = await nocoDBServer.getRecord(defaultPlayer).catch(error => {
         console.log(error)
     })
-    console.log(`response is ${response}`)
+    console.log('请求数据结束。。。。。')
     if (!response) {
         gameState.score = 0
     } else {
@@ -109,7 +111,25 @@ export const GET = async () => {
 }
 
 export const POST = async (request: Request) => {
-    const { action } = await request.json()
+    const { action, address, message, signature } = await request.json()
+    if (action === 'auth') {
+        const isValid = await verifyMessage({ address, message, signature })
+        if (isValid) {
+            const token = jwt.sign({ address }, 'web3 blackjack', { expiresIn: '1h' })
+            return new Response(JSON.stringify({ message: 'valid sinature', jsonwebtoken: token }), { status: 200 })
+        }
+        return new Response(JSON.stringify({ message: 'invalid signature' }), { status: 400 })
+    }
+
+    const token = request.headers.get('bearer')?.split(' ')[1]
+    if (!token) {
+        return new Response(JSON.stringify({ message: 'No token provided' }), { status: 400 })
+    }
+    const decode = jwt.verify(token, 'web3 blackjack') as { address: string }
+    if (decode.address.toLocaleLowerCase() !== address.toLocaleLowerCase()) {
+        return new Response(JSON.stringify({ message: 'invalid token' }), { status: 400 })
+    }
+
     if (action === 'hit') {
         // 玩家获取一张牌
         const [playerHand, playerAfterDeck] = getRandomCard(gameState.deck, 1)

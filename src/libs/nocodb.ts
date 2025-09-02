@@ -14,11 +14,21 @@ class NocoDBServer {
     private baseUrl: string
     private apiToken: string
     private tableName: string
+    private _Id?: number
 
     constructor() {
         this.baseUrl = process.env.NOCODB_BASE_URL || ''
         this.apiToken = process.env.NOCODB_API_TOKEN || ''
         this.tableName = process.env.NOCODB_TABLE_NAME || ''
+        this._Id = undefined
+    }
+
+    get Id(): number | undefined {
+        return this._Id
+    }
+
+    set Id(value: number) {
+        this._Id = value
     }
 
     private getUrl = () => `${this.baseUrl}/api/v2/tables/${this.tableName}/records`
@@ -30,86 +40,75 @@ class NocoDBServer {
 
     // create player's record 
     createRecord = async (score: number, address: string): Promise<BlackJackRecord> => {
-        try {
-            const response: Response = await fetch(this.getUrl(), {
-                method: 'POST',
-                headers: this.getHeader(),
-                body: JSON.stringify({
-                    score: score,
-                    player: address
-                })
+        const response: Response = await fetch(this.getUrl(), {
+            method: 'POST',
+            headers: this.getHeader(),
+            body: JSON.stringify({
+                score: score,
+                player: address
             })
-            if (!response.ok) {
-                throw new Error(`http error! status：${response.status}`)
-            }
-            return await response.json()
-        } catch (error) {
-            console.error('创建记录失败：', error)
+        }).catch(error => {
+            console.error('create record failed, failed message: ', error)
             throw error
+        })
+        if (!response.ok) {
+            throw new Error(`http error! status：${response.status}`)
         }
+        const result = await response.json()
+        this.Id = result.Id
+        return result
     }
 
     // delete player's record
-    deleteRecord = async (address: string): Promise<boolean> => {
-        try {
-            const record = await this.getRecord(address)
-            if (!record.Id) {
-                console.error(`user:${address} is not exist`)
-                return false
-            }
-            const response = await fetch(`${this.getUrl()}/${record.Id}`, {
-                method: 'DELETE',
-                headers: this.getHeader()
-            })
-            if (!response.ok) {
-                throw new Error(`http error! status：${response.status}`)
-            }
-            return false
-        } catch (error) {
-            console.error('删除记录失败：', error)
-            throw error
+    deleteRecord = async (): Promise<boolean> => {
+        const response: Response = await fetch(this.getUrl(), {
+            method: 'DELETE',
+            headers: this.getHeader(),
+            body: JSON.stringify({ Id: this.Id })
+        }).catch(error => {
+            console.error('delete record failed, failed message: ', error)
+            throw Response
+        })
+
+        if (!response.ok) {
+            throw new Error(`http error! status：${response.status}`)
         }
+
+        return true
     }
 
     // update the record of player
-    updateRecord = async (score: number, address: string) => {
-        try {
-            const record = await this.getRecord(address)
-            if (!record.Id) {
-                return await this.createRecord(score, address)
-            } else {
-                const response = await fetch(this.getUrl(), {
-                    method: 'PATCH',
-                    headers: this.getHeader(),
-                    body: JSON.stringify({ Id: record.Id, score: score, player: address })
-                })
-                if (!response.ok) {
-                    throw new Error(`http error! status：${response.status}`)
-                }
-                return await response.json()
-            }
-        } catch (error) {
-            console.error('更新记录失败：', error)
-            throw error
+    updateRecord = async (score: number, address: string): Promise<boolean> => {
+        const response: Response = await fetch(this.getUrl(), {
+            method: 'PATCH',
+            headers: this.getHeader(),
+            body: JSON.stringify({ Id: this.Id, score, player: address })
+        }).catch(error => {
+            console.error('update record failed, failed message: ', error)
+            throw Response
+        })
+        if (!response.ok) {
+            throw new Error(`http error! status: ${response.status}`)
         }
+        return true
     }
 
     // get the record of player
     getRecord = async (address: string): Promise<BlackJackRecord> => {
-        try {
-            const response: Response = await fetch(`${this.getUrl()}?limit=100`, {
-                method: 'GET',
-                headers: this.getHeader()
-            })
-            if (!response.ok) {
-                throw new Error(`http error! status：${response.status}`)
-            }
-            const data = await response.json()
-            return data.list.filter((item: BlackJackRecord) => item.player === address)[0] || {}
-        } catch (error) {
-            console.error('获取记录失败：', error)
-            throw error
+        const response: Response = await fetch(`${this.getUrl()}?where=(player,eq,${address})`, {
+            method: 'GET',
+            headers: this.getHeader(),
+        }).catch(error => {
+            console.error('query record failed, failed message: ', error)
+            throw Response
+        })
+        if (!response.ok) {
+            throw new Error(`http error! status: ${response.status}`)
         }
+        const responseJson = await response.json()
+        const result = responseJson.list[0]
+        this.Id = result.Id
+        return result
     }
 
 }
