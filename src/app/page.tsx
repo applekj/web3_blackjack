@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react"
 import { ConnectButton } from '@rainbow-me/rainbowkit'
 import { useAccount, useSignMessage } from 'wagmi'
+import { createPublicClient, createWalletClient, custom, parseAbi } from 'viem'
+import { sepolia } from 'viem/chains'
 import { Card } from "./api/route"
 
 export default function Page() {
@@ -13,6 +15,8 @@ export default function Page() {
     const [isSign, setIsSign] = useState<boolean>(false)
     const { address, isConnected } = useAccount()
     const { signMessageAsync } = useSignMessage()
+    const [publicClient, setPublicClient] = useState<any>(null)
+    const [walletClient, setWalletClient] = useState<any>(null)
 
     useEffect(() => {
         if (isSign) {
@@ -52,8 +56,42 @@ export default function Page() {
         setPlayerHand(playerHand)
         setDealerHand(dealerHand)
         setScore(score)
+        setShowResetBtn(false)
         if (message !== '') {
             setMessage(message)
+        }
+        if (typeof window !== "undefined" && typeof window.ethereum !== "undefined") {
+            const publicClient = createPublicClient({
+                chain: sepolia,
+                transport: custom(window.ethereum)
+            });
+            const walletClient = createWalletClient({
+                chain: sepolia,
+                transport: custom(window.ethereum)
+            });
+            console.log("publicClient", publicClient);
+            console.log("walletClient", walletClient);
+            setPublicClient(publicClient);
+            setWalletClient(walletClient);
+        } else {
+            console.error("No wallet found");
+            alert("No wallet found");
+        } if (typeof window !== "undefined" && typeof window.ethereum !== "undefined") {
+            const publicClient = createPublicClient({
+                chain: sepolia,
+                transport: custom(window.ethereum)
+            });
+            const walletClient = createWalletClient({
+                chain: sepolia,
+                transport: custom(window.ethereum)
+            });
+            console.log("publicClient", publicClient);
+            console.log("walletClient", walletClient);
+            setPublicClient(publicClient);
+            setWalletClient(walletClient);
+        } else {
+            console.error("No wallet found");
+            alert("No wallet found");
         }
     }
 
@@ -91,6 +129,28 @@ export default function Page() {
         setScore(score)
     }
 
+    const handleSendTx = async () => {
+        const contractAddress = process.env.NEXT_PUBLIC_CONTRACT_ADDRESS
+        const contractAbi = parseAbi([process.env.NEXT_PUBLIC_CONTRACT_ABI || ""])
+        // 3. publicClient -> simulate -> sendTransaction (中文解释：模拟交易，发送交易)
+        await publicClient?.simulateContract({
+            address: contractAddress,
+            abi: contractAbi,
+            functionName: "sendRequest",
+            args: [[address], address],
+            account: address,
+        });
+        // 4. walletClient -> sendTransaction (中文解释：实际发送交易)
+        const txHash = await walletClient?.writeContract({
+            to: contractAddress,
+            abi: contractAbi,
+            functionName: "sendRequest",
+            args: [[address], address],
+            account: address,
+        });
+        console.log("txHash", txHash);
+    }
+
     return (
         !isSign
             ? <SignComponent handleSign={handleSign} />
@@ -99,6 +159,7 @@ export default function Page() {
                 <h1 className='my-4 text-4xl font-bold'>Welcome the black jack game!!</h1>
                 <h1 className="my-4 text-4xl font-bold ">{score}</h1>
                 <h1 className={`my-4 text-2xl font-bold`}>{message}</h1>
+                <button onClick={handleSendTx} className="border-black bg-amber-300 p-2 rounded-md">Get NFT</button>
                 <div className='mt-4'>
                     Dealer's hand:
                     <div className='flex gap-2'>

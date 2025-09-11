@@ -18,7 +18,7 @@ class NocoDBServer {
 
     constructor() {
         this.baseUrl = process.env.NOCODB_BASE_URL || ''
-        this.apiToken = process.env.NOCODB_API_TOKEN || ''
+        this.apiToken = process.env.NOCODB_TOKEN || ''
         this.tableName = process.env.NOCODB_TABLE_NAME || ''
         this._Id = undefined
     }
@@ -107,8 +107,11 @@ class NocoDBServer {
         }
         const responseJson = await response.json()
         const result = responseJson.list[0]
-        this.Id = result.Id
-        return result
+        if (result) {
+            this.Id = result.Id
+            return result
+        }
+        return { score: 0, player: 'null' }
     }
 
 }

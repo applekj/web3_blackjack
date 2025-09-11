@@ -18,10 +18,11 @@ const testNocoDBOperations = async () => {
     // console.log(`update record, the result is ${updateRecord}`)
 
     // 3. create record and query record
-    console.log('test create record and query record')
-    const record = await nocoDBServer.createRecord(500, 'players')
-    console.log(`create record, the result is ${JSON.stringify(record)}`)
-    const qureyRecord = await nocoDBServer.getRecord('players')
+    // console.log('test create record and query record')
+    // const record = await nocoDBServer.createRecord(500, 'players')
+    // console.log(`create record, the result is ${JSON.stringify(record)}`)
+    console.log('query record...')
+    const qureyRecord = await nocoDBServer.getRecord('0x2222a788D8936738E786B8d3343db0b5974F669a')
     console.log(`query record, the result is ${JSON.stringify(qureyRecord)}`)
 }
 

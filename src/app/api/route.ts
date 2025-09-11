@@ -1,8 +1,6 @@
-import { nocoDBServer } from '@/libs/nocodb'
+import { scoreApi } from '@/libs/fontend-nocodb'
 import { verifyMessage } from 'viem'
 import jwt from 'jsonwebtoken'
-
-const defaultPlayer = "defaultPlayer"
 
 const suits = ['♠️', '♥️', '♦️', '♣️']
 const ranks = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
@@ -65,7 +63,12 @@ const getBlackjackCard = (deck: Card[]) => {
     return [outedDeck, restDeck]
 }
 
-export const GET = async () => {
+export const GET = async (request: Request) => {
+    const url = new URL(request.url)
+    const address = url.searchParams.get('address')
+    if (!address) {
+        return new Response(JSON.stringify({ message: 'address is required' }), { status: 400 })
+    }
     // 每次刷新页面或reset, init gameState
     gameState.deck = initialDeck
     gameState.dealerHand = []
@@ -80,15 +83,9 @@ export const GET = async () => {
     gameState.playerHand = playerHand
     gameState.deck = playerAfterDeck
     console.log('请求数据库中数据')
-    const response = await nocoDBServer.getRecord(defaultPlayer).catch(error => {
-        console.log(error)
-    })
+    const response = await scoreApi.getScore(address)
     console.log('请求数据结束。。。。。')
-    if (!response) {
-        gameState.score = 0
-    } else {
-        gameState.score = response.score
-    }
+    gameState.score = response
 
     const result = {
         dealerHand: gameState.dealerHand,
@@ -97,7 +94,7 @@ export const GET = async () => {
         message: gameState.message
     }
     if (calculateValue(result.playerHand) === 21) {
-        await nocoDBServer.updateRecord(result.score + 100, defaultPlayer)
+        await scoreApi.updateScore(address, result.score + 100)
         return new Response(JSON.stringify({ ...result, message: 'You win! Black Jack!' }), { status: 200 })
     }
 
@@ -175,9 +172,8 @@ export const POST = async (request: Request) => {
             }
         }
     }
-
     if (gameState.message) {
-        await nocoDBServer.updateRecord(gameState.score, defaultPlayer)
+        await scoreApi.updateScore(address, gameState.score)
     }
 
     return new Response(JSON.stringify({
